@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Acesso ao Piloto — Regulação em Saúde | Iguaba Grande</title>
+  <link rel="stylesheet" href="assets/css/theme.css">
+  <link rel="stylesheet" href="assets/css/layout.css">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('regulacao_igr_theme');
+        if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+      } catch (_) {}
+    })();
+  </script>
+</head>
+<body class="login-page">
+  <header class="login-topbar">
+    <div class="login-topbar__org">
+      <span class="app-topbar__emblem" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/>
+          <line x1="12" y1="8" x2="12" y2="16"/>
+          <line x1="8" y1="12" x2="16" y2="12"/>
+        </svg>
+      </span>
+      <div>
+        <div class="login-topbar__org-title">Prefeitura Municipal de Iguaba Grande</div>
+        <div class="login-topbar__org-sub">Secretaria Municipal de Saúde &bull; Central de Regulação</div>
+      </div>
+    </div>
+    <button type="button" class="app-topbar__btn" data-theme-toggle aria-label="Alternar tema claro ou escuro"></button>
+  </header>
+
+  <main class="login-main">
+    <div class="login-grid">
+      <!-- Coluna 1: Acesso Rápido (Simulador RBAC) -->
+      <section class="login-panel" aria-labelledby="quick-access-title">
+        <span class="login-demo-tag">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+          Piloto Front-End &bull; Simulação Local (localStorage)
+        </span>
+        <h1 id="quick-access-title" style="font-size:1.45rem;margin-bottom:0.35rem;">Regulação em Saúde</h1>
+        <p style="font-size:0.9rem;margin-bottom:0.75rem;">
+          Selecione um perfil abaixo para entrar diretamente no painel com as respectivas permissões (RBAC simulado no navegador).
+        </p>
+
+        <div id="active-session-banner" class="login-active-banner" hidden>
+          <span id="active-session-text"></span>
+          <a href="dashboard.html" class="btn-primary btn-sm">Ir para o Painel &rarr;</a>
+        </div>
+
+        <div id="login-notice" class="form-feedback" role="status" aria-live="polite" style="margin-top:0;margin-bottom:0.75rem;"></div>
+
+        <div id="profiles-container" class="login-profiles-list" aria-label="Perfis rápidos de demonstração"></div>
+      </section>
+
+      <!-- Coluna 2: Formulário de Credenciais de Teste -->
+      <section class="login-panel login-panel--accent" aria-labelledby="login-form-title" style="display:flex;flex-direction:column;justify-content:center;">
+        <h2 id="login-form-title" style="font-size:1.22rem;margin-bottom:0.3rem;">Entrar com Credenciais</h2>
+        <p style="font-size:0.86rem;margin-bottom:1.15rem;">
+          Ou utilize um dos e-mails e senhas de teste exibidos nos perfis ao lado.
+        </p>
+
+        <form id="login-form" novalidate autocomplete="off">
+          <div class="form-group">
+            <label for="login-email" class="form-label">E-mail institucional</label>
+            <input
+              type="email"
+              id="login-email"
+              name="email"
+              class="form-control"
+              placeholder="nome@saude.iguaba.rj.gov.br"
+              required
+            >
+          </div>
+
+          <div class="form-group">
+            <label for="login-password" class="form-label">Senha de teste</label>
+            <input
+              type="password"
+              id="login-password"
+              name="password"
+              class="form-control"
+              placeholder="Digite a senha de teste"
+              required
+            >
+          </div>
+
+          <button type="submit" class="btn-primary btn-block" style="margin-top:0.4rem;">
+            Acessar Sistema
+          </button>
+
+          <div id="login-feedback" class="form-feedback" role="alert" aria-live="polite"></div>
+        </form>
+
+        <div style="margin-top:1.35rem;padding-top:0.9rem;border-top:1px solid var(--reg-border);font-size:0.78rem;color:var(--reg-text-muted);line-height:1.45;">
+          <strong>Aviso do piloto:</strong> Este protótipo funciona 100% estático no navegador, sem conexão com banco de dados real, Supabase ou envio de arquivos para servidor.
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="login-footer">
+    Prefeitura Municipal de Iguaba Grande &bull; Secretaria Municipal de Saúde | Piloto Front-End &bull; Base visual Plataforma Kitsune
+  </footer>
+
+  <script src="assets/js/masks.js"></script>
+  <script src="assets/js/auth-sim.js"></script>
+  <script src="assets/js/storage-sim.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      var THEME_KEY = 'regulacao_igr_theme';
+      var esc = window.RegulacaoMasks.escapeHtml;
+
+      function syncThemeBtn(theme) {
+        var isDark = theme === 'dark';
+        var btn = document.querySelector('[data-theme-toggle]');
+        if (!btn) return;
+        btn.setAttribute('aria-pressed', String(isDark));
+        btn.innerHTML = isDark
+          ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg><span class="app-topbar__btn-label">Claro</span>'
+          : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg><span class="app-topbar__btn-label">Escuro</span>';
+      }
+
+      var currentTheme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+      syncThemeBtn(currentTheme);
+      var themeBtn = document.querySelector('[data-theme-toggle]');
+      if (themeBtn) {
+        themeBtn.addEventListener('click', function () {
+          var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+          document.documentElement.setAttribute('data-theme', next);
+          try { localStorage.setItem(THEME_KEY, next); } catch (_) {}
+          syncThemeBtn(next);
+        });
+      }
+
+      // Garante seed inicial no primeiro acesso
+      window.RegulacaoStorage.ensureSeedData();
+
+      // Mostra aviso de redirecionamento, se houver
+      var params = new URLSearchParams(window.location.search);
+      var reason = params.get('reason');
+      var noticeEl = document.getElementById('login-notice');
+      if (reason === 'auth_required' && noticeEl) {
+        noticeEl.textContent = 'Faça login com um perfil simulado para acessar as páginas internas.';
+        noticeEl.className = 'form-feedback form-feedback--warning is-visible';
+      } else if (reason === 'logout' && noticeEl) {
+        noticeEl.textContent = 'Sessão simulada encerrada com sucesso.';
+        noticeEl.className = 'form-feedback form-feedback--info is-visible';
+      }
+
+      // Faixa se já existir sessão ativa
+      var activeSession = window.RegulacaoAuth.getSession();
+      var activeBanner = document.getElementById('active-session-banner');
+      var activeText = document.getElementById('active-session-text');
+      if (activeSession && activeBanner && activeText) {
+        activeText.innerHTML = 'Sessão ativa: <strong>' + esc(activeSession.name) + '</strong> (' + esc(activeSession.roleLabel) + ')';
+        activeBanner.hidden = false;
+      }
+
+      // Renderiza botões rápidos "Entrar como..."
+      var iconById = {
+        admin: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>',
+        atendente: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>',
+        medico: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>',
+      };
+
+      var container = document.getElementById('profiles-container');
+      var profiles = window.RegulacaoAuth.getProfiles();
+      container.innerHTML = profiles.map(function (p) {
+        return (
+          '<button type="button" class="profile-quick-btn" data-profile-id="' + esc(p.id) + '">' +
+          '  <span class="profile-quick-btn__icon profile-quick-btn__icon--' + esc(p.id) + '">' + (iconById[p.id] || '') + '</span>' +
+          '  <span class="profile-quick-btn__body">' +
+          '    <span class="profile-quick-btn__head">' +
+          '      <span class="profile-quick-btn__title">Entrar como ' + esc(p.roleLabel) + '</span>' +
+          '      <span class="role-badge ' + esc(p.lightBadgeClass) + '">' + esc(p.name) + '</span>' +
+          '    </span>' +
+          '    <span class="profile-quick-btn__desc" style="display:block;">' + esc(p.description) + '</span>' +
+          '    <span class="profile-quick-btn__creds">' + esc(p.email) + ' &bull; senha: ' + esc(p.password) + '</span>' +
+          '  </span>' +
+          '</button>'
+        );
+      }).join('');
+
+      container.addEventListener('click', function (e) {
+        var btn = e.target.closest('[data-profile-id]');
+        if (!btn) return;
+        var session = window.RegulacaoAuth.loginAsProfile(btn.getAttribute('data-profile-id'));
+        if (session) {
+          window.location.href = 'dashboard.html';
+        }
+      });
+
+      // Login por formulário de credenciais
+      var form = document.getElementById('login-form');
+      var emailEl = document.getElementById('login-email');
+      var passEl = document.getElementById('login-password');
+      var feedbackEl = document.getElementById('login-feedback');
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        feedbackEl.className = 'form-feedback';
+        var result = window.RegulacaoAuth.loginWithCredentials(emailEl.value, passEl.value);
+        if (!result.ok) {
+          feedbackEl.textContent = result.error;
+          feedbackEl.className = 'form-feedback form-feedback--error is-visible';
+          return;
+        }
+        window.location.href = 'dashboard.html';
+      });
+    })();
+  </script>
+</body>
+</html>
