@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Fila de regulação em saúde — Prefeitura Municipal de Iguaba Grande.">
+  <title>Fila de Regulação — Regulação em Saúde | Iguaba Grande</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/img/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="./assets/css/theme.css">
+  <link rel="stylesheet" href="./assets/css/layout.css">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('regulacao_igr_theme');
+        if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+      } catch (_) {}
+    })();
+  </script>
+</head>
+<body class="auth-pending">
+  <main id="app-main-content">
+    <div class="app-container">
+      <div class="page-header">
+        <div>
+          <div class="page-header__eyebrow">Central de Regulação &bull; Acompanhamento e Classificação</div>
+          <h1 class="page-header__title">Fila de Regulação</h1>
+          <p class="page-header__subtitle" id="queue-subtitle">Consulte, filtre e gerencie os pedidos registrados no piloto local.</p>
+        </div>
+        <div id="queue-header-actions" style="display:flex;gap:0.55rem;flex-wrap:wrap;"></div>
+      </div>
+
+      <!-- Barra de Busca e Filtros -->
+      <section class="card" style="padding:1.1rem 1.25rem;margin-bottom:1.1rem;" aria-label="Filtros da fila">
+        <div class="filters-bar">
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="filter-search" class="form-label">Buscar por CPF, Nome ou Protocolo</label>
+            <input
+              type="search"
+              id="filter-search"
+              class="form-control"
+              placeholder="Ex.: 128.459, José Carlos ou REG-2026-0001"
+            >
+          </div>
+
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="filter-prioridade" class="form-label">Prioridade</label>
+            <select id="filter-prioridade" class="form-control">
+              <option value="">Todas as prioridades</option>
+              <option value="emergencia">Emergência (Vermelho)</option>
+              <option value="urgencia">Urgência (Laranja)</option>
+              <option value="prioritario">Prioritário (Amarelo)</option>
+              <option value="eletivo">Eletivo / Rotina (Verde)</option>
+            </select>
+          </div>
+
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="filter-status" class="form-label">Status</label>
+            <select id="filter-status" class="form-control">
+              <option value="">Todos os status</option>
+              <option value="pendente">Pendente</option>
+              <option value="em_analise">Em Análise</option>
+              <option value="aprovado">Aprovado / Agendado</option>
+              <option value="concluido">Concluído</option>
+              <option value="negado">Indeferido / Negado</option>
+            </select>
+          </div>
+
+          <button type="button" id="btn-clear-filters" class="btn-outline" style="height:41px;">Limpar filtros</button>
+        </div>
+      </section>
+
+      <div class="queue-meta">
+        <span id="queue-count">Carregando pedidos...</span>
+        <span id="queue-permission-hint"></span>
+      </div>
+
+      <!-- Tabela da Fila -->
+      <section class="card" style="padding:0;overflow:hidden;">
+        <div class="table-wrap" style="border:none;border-radius:0;">
+          <table class="table-reg">
+            <thead>
+              <tr>
+                <th>Protocolo</th>
+                <th>Paciente / CPF</th>
+                <th>Tipo do Pedido</th>
+                <th>Entrada</th>
+                <th>Prioridade</th>
+                <th>Status</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="queue-table-body"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Modal de Detalhes / Regulação -->
+  <div id="detail-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="detail-modal-title" hidden>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h2 id="detail-modal-title" class="modal-title">Detalhes do Pedido</h2>
+          <p id="detail-modal-subtitle" style="margin:0.15rem 0 0;font-size:0.84rem;" class="font-mono"></p>
+        </div>
+        <button type="button" class="modal-close" id="detail-modal-close" aria-label="Fechar modal">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="detail-grid" id="detail-patient-grid"></div>
+
+        <hr class="detail-divider">
+
+        <div id="regulation-section"></div>
+      </div>
+
+      <div class="modal-footer" id="detail-modal-footer"></div>
+    </div>
+  </div>
+
+  <script src="assets/js/masks.js"></script>
+  <script src="assets/js/auth-sim.js"></script>
+  <script src="assets/js/storage-sim.js"></script>
+  <script src="assets/js/shell.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      var session = window.RegulacaoShell.init({ activePage: 'fila' });
+      if (!session) return;
+
+      var masks = window.RegulacaoMasks;
+      var storage = window.RegulacaoStorage;
+      var esc = masks.escapeHtml;
+
+      var searchEl = document.getElementById('filter-search');
+      var prioFilterEl = document.getElementById('filter-prioridade');
+      var statusFilterEl = document.getElementById('filter-status');
+      var clearBtn = document.getElementById('btn-clear-filters');
+      var countEl = document.getElementById('queue-count');
+      var permHintEl = document.getElementById('queue-permission-hint');
+      var tbody = document.getElementById('queue-table-body');
+      var headerActions = document.getElementById('queue-header-actions');
+
+      var modal = document.getElementById('detail-modal');
+      var modalTitle = document.getElementById('detail-modal-title');
+      var modalSubtitle = document.getElementById('detail-modal-subtitle');
+      var modalPatientGrid = document.getElementById('detail-patient-grid');
+      var regulationSection = document.getElementById('regulation-section');
+      var modalFooter = document.getElementById('detail-modal-footer');
+      var modalClose = document.getElementById('detail-modal-close');
+
+      var activeProtocol = null;
+      var highlightedProtocol = '';
+
+      if (session.permissions.canCreateOrder) {
+        var newBtn = document.createElement('a');
+        newBtn.href = 'novo-pedido.html';
+        newBtn.className = 'btn-primary btn-sm';
+        newBtn.textContent = '+ Novo Pedido';
+        headerActions.appendChild(newBtn);
+      }
+
+      if (session.permissions.canRegulate) {
+        permHintEl.textContent = session.permissions.canDelete
+          ? 'Perfil com permissão total: regulação, alteração de status e exclusão de teste.'
+          : 'Perfil Médico Regulador: classifique prioridade, registre parecer e altere status.';
+      } else {
+        permHintEl.textContent = 'Perfil de Recepção: consulta de status em modo somente leitura.';
+      }
+
+      // Lê parâmetros iniciais de URL
+      var params = new URLSearchParams(window.location.search);
+      if (params.get('status')) statusFilterEl.value = params.get('status');
+      if (params.get('prioridade')) prioFilterEl.value = params.get('prioridade');
+      if (params.get('protocolo')) highlightedProtocol = params.get('protocolo');
+
+      function getFilteredOrders() {
+        var all = storage.sortByPriorityAndDate(storage.getAll());
+        var q = String(searchEl.value || '').trim().toLowerCase();
+        var qDigits = masks.digitsOnly(q);
+        var prio = prioFilterEl.value;
+        var st = statusFilterEl.value;
+
+        var filtered = all.filter(function (order) {
+          if (prio && order.prioridade !== prio) return false;
+          if (st && order.status !== st) return false;
+          if (q) {
+            var nameMatch = String(order.nome_paciente || '').toLowerCase().indexOf(q) !== -1;
+            var protoMatch = String(order.protocolo || '').toLowerCase().indexOf(q) !== -1;
+            var cpfMatch = String(order.cpf || '').toLowerCase().indexOf(q) !== -1 ||
+              (qDigits.length >= 3 && masks.digitsOnly(order.cpf).indexOf(qDigits) !== -1);
+            if (!nameMatch && !protoMatch && !cpfMatch) return false;
+          }
+          return true;
+        });
+
+        return { total: all.length, items: filtered };
+      }
+
+      function renderTable() {
+        var result = getFilteredOrders();
+        countEl.textContent = 'Exibindo ' + result.items.length + ' de ' + result.total + ' pedidos';
+
+        if (result.items.length === 0) {
+          tbody.innerHTML =
+            '<tr><td colspan="7"><div class="table-empty">' +
+            '<div class="table-empty__title">Nenhum pedido encontrado</div>' +
+            '<p class="table-empty__desc">Tente ajustar a busca ou limpar os filtros selecionados.</p>' +
+            '</div></td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = result.items.map(function (order) {
+          var prio = storage.PRIORIDADE_META[order.prioridade] || { label: order.prioridade, short: order.prioridade, colorName: '', badgeClass: '' };
+          var st = storage.STATUS_META[order.status] || { label: order.status, badgeClass: '' };
+          var tipo = storage.TIPO_LABELS[order.tipo_pedido] || order.tipo_pedido;
+          var isHigh = highlightedProtocol && order.protocolo === highlightedProtocol;
+          var actionLabel = session.permissions.canRegulate ? 'Regular' : 'Visualizar';
+
+          var attachHtml = order.anexo_nome
+            ? '<div class="attach-pill" title="Anexo simulado">' +
+              '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>' +
+              '<span>' + esc(order.anexo_nome) + '</span></div>'
+            : '';
+
+          var deleteBtnHtml = session.permissions.canDelete
+            ? '<button type="button" class="btn-danger btn-sm" data-delete-protocol="' + esc(order.protocolo) + '" title="Excluir pedido de teste">Excluir</button>'
+            : '';
+
+          return (
+            '<tr class="' + (isHigh ? 'is-highlighted' : '') + '">' +
+            '  <td class="font-mono" style="font-weight:700;white-space:nowrap;">' + esc(order.protocolo) + '</td>' +
+            '  <td>' +
+            '    <div class="cell-primary">' + esc(order.nome_paciente) + '</div>' +
+            '    <div class="cell-sub font-mono">' + esc(order.cpf) + (order.idade ? ' &bull; ' + esc(order.idade) : '') + '</div>' +
+            '  </td>' +
+            '  <td>' +
+            '    <div>' + esc(tipo) + '</div>' +
+            attachHtml +
+            '  </td>' +
+            '  <td style="white-space:nowrap;">' +
+            '    <div>' + esc(masks.formatDateBR(order.data_entrada)) + '</div>' +
+            '    <div class="cell-sub">' + esc(order.responsavel_entrada) + '</div>' +
+            '  </td>' +
+            '  <td><span class="badge badge--dot ' + esc(prio.badgeClass) + '">' + esc(prio.short) + ' (' + esc(prio.colorName) + ')</span></td>' +
+            '  <td><span class="badge ' + esc(st.badgeClass) + '">' + esc(st.label) + '</span></td>' +
+            '  <td>' +
+            '    <div class="row-actions">' +
+            '      <button type="button" class="btn-outline btn-sm" data-open-protocol="' + esc(order.protocolo) + '">' + actionLabel + '</button>' +
+            deleteBtnHtml +
+            '    </div>' +
+            '  </td>' +
+            '</tr>'
+          );
+        }).join('');
+      }
+
+      function closeModal() {
+        modal.hidden = true;
+        activeProtocol = null;
+      }
+
+      function openDetailModal(protocolo) {
+        var order = storage.getByProtocol(protocolo);
+        if (!order) return;
+        activeProtocol = protocolo;
+
+        var prio = storage.PRIORIDADE_META[order.prioridade] || { label: order.prioridade, badgeClass: '' };
+        var st = storage.STATUS_META[order.status] || { label: order.status, badgeClass: '' };
+        var tipo = storage.TIPO_LABELS[order.tipo_pedido] || order.tipo_pedido;
+
+        modalTitle.textContent = order.nome_paciente;
+        modalSubtitle.textContent = 'Protocolo ' + order.protocolo + ' • Atualizado em ' + masks.formatDateTimeBR(order.atualizado_em);
+
+        modalPatientGrid.innerHTML =
+          '<div><div class="detail-item__label">CPF (Identificador)</div><div class="detail-item__value font-mono">' + esc(order.cpf) + '</div></div>' +
+          '<div><div class="detail-item__label">Cartão do SUS (CNS)</div><div class="detail-item__value font-mono">' + esc(order.cartao_sus) + '</div></div>' +
+          '<div><div class="detail-item__label">Nascimento / Idade</div><div class="detail-item__value">' + esc(masks.formatDateBR(order.data_nascimento)) + (order.idade ? ' (' + esc(order.idade) + ')' : '') + '</div></div>' +
+          '<div><div class="detail-item__label">Telefone de Contato</div><div class="detail-item__value">' + esc(order.telefone) + '</div></div>' +
+          '<div><div class="detail-item__label">Tipo do Pedido</div><div class="detail-item__value">' + esc(tipo) + '</div></div>' +
+          '<div><div class="detail-item__label">Datas (Médico / Entrada)</div><div class="detail-item__value">' + esc(masks.formatDateBR(order.data_pedido)) + ' / ' + esc(masks.formatDateBR(order.data_entrada)) + '</div></div>' +
+          '<div><div class="detail-item__label">Registrado por</div><div class="detail-item__value">' + esc(order.responsavel_entrada) + '</div></div>' +
+          '<div><div class="detail-item__label">Anexo Escaneado (Simulado)</div><div class="detail-item__value">' + (order.anexo_nome ? esc(order.anexo_nome) + (order.anexo_tamanho ? ' (' + esc(order.anexo_tamanho) + ')' : '') : 'Nenhum anexo informado') + '</div></div>';
+
+        if (session.permissions.canRegulate) {
+          regulationSection.innerHTML =
+            '<h3 style="font-size:0.98rem;margin-bottom:0.75rem;">Regulação e Classificação</h3>' +
+            '<form id="modal-regulation-form">' +
+            '  <div class="form-row">' +
+            '    <div class="form-group">' +
+            '      <label for="modal-status">Status do Pedido</label>' +
+            '      <select id="modal-status" class="form-control">' +
+            '        <option value="pendente">Pendente</option>' +
+            '        <option value="em_analise">Em Análise</option>' +
+            '        <option value="aprovado">Aprovado / Agendado</option>' +
+            '        <option value="concluido">Concluído</option>' +
+            '        <option value="negado">Indeferido / Negado</option>' +
+            '      </select>' +
+            '    </div>' +
+            '    <div class="form-group">' +
+            '      <label for="modal-prioridade">Classificação de Prioridade</label>' +
+            '      <select id="modal-prioridade" class="form-control">' +
+            '        <option value="emergencia">Emergência (Vermelho)</option>' +
+            '        <option value="urgencia">Urgência (Laranja)</option>' +
+            '        <option value="prioritario">Prioritário (Amarelo)</option>' +
+            '        <option value="eletivo">Eletivo / Rotina (Verde)</option>' +
+            '      </select>' +
+            '    </div>' +
+            '  </div>' +
+            '  <div class="form-group" style="margin-bottom:0;">' +
+            '    <label for="modal-parecer">Parecer / Observação da Regulação</label>' +
+            '    <textarea id="modal-parecer" class="form-control" placeholder="Descreva a justificativa clínica, encaminhamento ou motivo de indeferimento...">' + esc(order.parecer_regulacao) + '</textarea>' +
+            (order.regulado_por ? '<div class="hint">Última regulação registrada por: <strong>' + esc(order.regulado_por) + '</strong></div>' : '') +
+            '  </div>' +
+            '</form>';
+
+          document.getElementById('modal-status').value = order.status;
+          document.getElementById('modal-prioridade').value = order.prioridade;
+
+          modalFooter.innerHTML =
+            (session.permissions.canDelete
+              ? '<button type="button" id="modal-delete-btn" class="btn-danger" style="margin-right:auto;">Excluir Pedido (Teste)</button>'
+              : '') +
+            '<button type="button" id="modal-cancel-btn" class="btn-outline">Cancelar</button>' +
+            '<button type="button" id="modal-save-btn" class="btn-primary">Salvar Alterações</button>';
+
+          document.getElementById('modal-cancel-btn').addEventListener('click', closeModal);
+          document.getElementById('modal-save-btn').addEventListener('click', function () {
+            var nextStatus = document.getElementById('modal-status').value;
+            var nextPrio = document.getElementById('modal-prioridade').value;
+            var nextParecer = document.getElementById('modal-parecer').value;
+            storage.updateOrder(activeProtocol, {
+              status: nextStatus,
+              prioridade: nextPrio,
+              parecer_regulacao: nextParecer,
+              regulado_por: session.name,
+            });
+            highlightedProtocol = activeProtocol;
+            renderTable();
+            window.RegulacaoShell.updateNavCounters();
+            window.RegulacaoShell.showToast('Pedido ' + activeProtocol + ' atualizado com sucesso.', 'success');
+            closeModal();
+          });
+
+          var modalDel = document.getElementById('modal-delete-btn');
+          if (modalDel) {
+            modalDel.addEventListener('click', function () {
+              handleDelete(activeProtocol);
+            });
+          }
+        } else {
+          regulationSection.innerHTML =
+            '<h3 style="font-size:0.98rem;margin-bottom:0.65rem;">Situação Atual na Regulação</h3>' +
+            '<div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.75rem;">' +
+            '  <span class="badge badge--dot ' + esc(prio.badgeClass) + '">' + esc(prio.label) + '</span>' +
+            '  <span class="badge ' + esc(st.badgeClass) + '">' + esc(st.label) + '</span>' +
+            '</div>' +
+            '<div class="detail-item__label">Parecer Técnico</div>' +
+            '<div class="detail-item__value" style="margin-bottom:0.6rem;">' + (order.parecer_regulacao ? esc(order.parecer_regulacao) : 'Aguardando parecer da equipe de regulação médica.') + '</div>' +
+            (order.regulado_por ? '<div class="hint" style="margin-bottom:0.7rem;">Avaliado por: <strong>' + esc(order.regulado_por) + '</strong></div>' : '') +
+            '<div class="form-feedback form-feedback--info is-visible" style="margin-top:0.5rem;">Seu perfil (' + esc(session.roleLabel) + ') possui acesso apenas de consulta. Para alterar status ou prioridade, entre como Médico Regulador ou Admin / Coordenação.</div>';
+
+          modalFooter.innerHTML = '<button type="button" id="modal-cancel-btn" class="btn-outline">Fechar</button>';
+          document.getElementById('modal-cancel-btn').addEventListener('click', closeModal);
+        }
+
+        modal.hidden = false;
+      }
+
+      function handleDelete(protocolo) {
+        if (!session.permissions.canDelete) return;
+        if (!window.confirm('Confirma a exclusão do pedido de teste ' + protocolo + '? Esta ação não pode ser desfeita.')) {
+          return;
+        }
+        storage.deleteOrder(protocolo);
+        if (activeProtocol === protocolo) closeModal();
+        renderTable();
+        window.RegulacaoShell.updateNavCounters();
+        window.RegulacaoShell.showToast('Pedido ' + protocolo + ' excluído.', 'info');
+      }
+
+      // Eventos
+      searchEl.addEventListener('input', renderTable);
+      prioFilterEl.addEventListener('change', renderTable);
+      statusFilterEl.addEventListener('change', renderTable);
+      clearBtn.addEventListener('click', function () {
+        searchEl.value = '';
+        prioFilterEl.value = '';
+        statusFilterEl.value = '';
+        highlightedProtocol = '';
+        renderTable();
+      });
+
+      tbody.addEventListener('click', function (e) {
+        var openBtn = e.target.closest('[data-open-protocol]');
+        if (openBtn) {
+          openDetailModal(openBtn.getAttribute('data-open-protocol'));
+          return;
+        }
+        var delBtn = e.target.closest('[data-delete-protocol]');
+        if (delBtn) {
+          handleDelete(delBtn.getAttribute('data-delete-protocol'));
+        }
+      });
+
+      modalClose.addEventListener('click', closeModal);
+      modal.addEventListener('click', function (e) {
+        if (e.target === modal) closeModal();
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !modal.hidden) closeModal();
+      });
+
+      renderTable();
+
+      // Se veio com ?protocolo=..., abre automaticamente o modal do pedido destacado
+      if (highlightedProtocol && storage.getByProtocol(highlightedProtocol)) {
+        openDetailModal(highlightedProtocol);
+      }
+    })();
+  </script>
+</body>
+</html>
